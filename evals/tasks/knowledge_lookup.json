@@ -1,0 +1,74 @@
+[
+  {
+    "task_id": "ca-009",
+    "bucket": "Knowledge Lookup",
+    "prompt": "State the eligibility criteria and monetary cap for Section 80EEB (electric vehicle interest deduction).",
+    "expected_answer": {"max_deduction": 150000, "vehicle_type": "electric"},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "Section 80EEB provides up to INR 1.5L on EV loan interest."
+  },
+  {
+    "task_id": "ca-010",
+    "bucket": "Knowledge Lookup",
+    "prompt": "Under which Income Tax section can a freelance software engineer declare income at 50% of gross receipts?",
+    "expected_answer": {"section": "44ADA", "rate": 50},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "Section 44ADA is for professionals; presumptive 50% rate."
+  },
+  {
+    "task_id": "ca-011",
+    "bucket": "Knowledge Lookup",
+    "prompt": "What is the maximum deduction limit allowed under Section 80C?",
+    "expected_answer": {"limit": 150000},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "Section 80C allows INR 1.5L deduction across multiple instruments."
+  },
+  {
+    "task_id": "ca-012",
+    "bucket": "Knowledge Lookup",
+    "prompt": "List two qualifying investments or expenses that fall within Section 80C.",
+    "expected_answer": {"examples": ["PPF", "EPF", "ELSS", "LIC premium"]},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "PPF, EPF, ELSS, life insurance premiums qualify under Section 80C."
+  },
+  {
+    "task_id": "ca-013",
+    "bucket": "Knowledge Lookup",
+    "prompt": "Define the turnover cap for using the presumptive taxation scheme under Section 44AD.",
+    "expected_answer": {"turnover_cap": 2000000, "digital_cap": 3000000},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "General turnover limit is INR 2Cr; digital payments raise it to INR 3Cr."
+  },
+  {
+    "task_id": "ca-014",
+    "bucket": "Knowledge Lookup",
+    "prompt": "How does a Hindu Undivided Family (HUF) obtain tax benefits as a separate entity?",
+    "expected_answer": {"separate_paren": true, "deduction": "80C_independent"},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "HUF gets its own PAN and INR 1.5L 80C deduction independent of member's claim."
+  },
+  {
+    "task_id": "ca-015",
+    "bucket": "Knowledge Lookup",
+    "prompt": "At what depreciation rate can a business claim write-off for computers and related software?",
+    "expected_answer": {"rate": 40},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 1,
+    "reference_note": "Computers and software are depreciated at 40% p.a. under Section 32."
+  },
+  {
+    "task_id": "ca-016",
+    "bucket": "Knowledge Lookup",
+    "prompt": "Which regime currently offers lower tax for salaried individuals with high deductions, New Regime or Old Regime?",
+    "expected_answer": {"regime": "new", "condition": "low_deductions"},
+    "expected_tools": [],
+    "optimal_steps": 2,
+    "reference_note": "New regime is cheaper when eligible deductions total less than ~INR 2.5L."
+  }
+]

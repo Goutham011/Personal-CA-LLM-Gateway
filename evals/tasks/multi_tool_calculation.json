@@ -1,0 +1,74 @@
+[
+  {
+    "task_id": "ca-017",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "A person buys a ₹2,00,000 electric bike using a loan at 12% p.a. for 3 years. Compare net cost after 5 years if they invest 50% of monthly EMI in an SIP returning 15% p.a.",
+    "expected_answer": {"emi": 66896, "total_loan_paid": 2408256, "sip_future_value": 4641312},
+    "expected_tools": ["sip_emi_calculator"],
+    "optimal_steps": 2,
+    "reference_note": "Calculate EMI first, then compute SIP corpus over same period."
+  },
+  {
+    "task_id": "ca-018",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "Compare tax liability for INR 18L income under Old vs New regime. In old regime include 80C deduction of INR 1.5L.",
+    "expected_answer": {"new_regime_tax": 445000, "old_regime_tax": 562500},
+    "expected_tools": ["tax_calculator"],
+    "optimal_steps": 2,
+    "reference_note": "Run tax calculation for both regimes with appropriate deductions."
+  },
+  {
+    "task_id": "ca-019",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "Find net cost difference between paying upfront INR 2,50,000 for a car versus taking a 4-year loan at 9% p.a. with optional SIP investment of half the EMI at 12% returns.",
+    "expected_answer": {"net_outflow": "positive"},
+    "expected_tools": ["sip_emi_calculator"],
+    "optimal_steps": 3,
+    "reference_note": "Compute EMI, total paid, SIP future value, compare against upfront payment."
+  },
+  {
+    "task_id": "ca-020",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "A freelancer earns INR 10L as gross receipts. Under Section 44ADA, what is taxable income and tax liability?",
+    "expected_answer": {"taxable_income": 500000, "tax": 0},
+    "expected_tools": ["tax_calculator"],
+    "optimal_steps": 2,
+    "reference_note": "Presumptive scheme allows declaring 50% of gross receipts as profit."
+  },
+  {
+    "task_id": "ca-021",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "An investor puts INR 12,000/month in SIP for 20 years at 12% annual return. Calculate the corpus and wealth gained.",
+    "expected_answer": {"future_value": 36000000, "invested": 2880000, "gain": 33120000},
+    "expected_tools": ["sip_emi_calculator"],
+    "optimal_steps": 1,
+    "reference_note": "Use compound interest formula for SIP maturity amount."
+  },
+  {
+    "task_id": "ca-022",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "Calculate EMI and total interest for a personal loan of INR 5,00,000 at 14% p.a. for 5 years.",
+    "expected_answer": {"emi": 115388, "total_interest": 1923280},
+    "expected_tools": ["sip_emi_calculator"],
+    "optimal_steps": 1,
+    "reference_note": "EMI = P × r × (1+r)^n / ((1+r)^n - 1)."
+  },
+  {
+    "task_id": "ca-023",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "For an individual earning INR 12L, calculate total tax payable including surcharge under the Old Regime after claiming maximum 80C, 80D, and standard deduction.",
+    "expected_answer": {"tax": 190400},
+    "expected_tools": ["tax_calculator"],
+    "optimal_steps": 2,
+    "reference_note": "Apply all eligible deductions before slab calculation."
+  },
+  {
+    "task_id": "ca-024",
+    "bucket": "Multi-Tool Calculation",
+    "prompt": "Compare saving tax by investing INR 1.5L in ELSS (Section 80C) versus keeping as fixed deposit. Assume 8% FD rate, 12% ELSS return.",
+    "expected_answer": {"fd_maturity": 150000, "elss_potential": 168000},
+    "expected_tools": [],
+    "optimal_steps": 2,
+    "reference_note": "Both yield similar tax benefit; ELSS offers higher potential returns but risk."
+  }
+]

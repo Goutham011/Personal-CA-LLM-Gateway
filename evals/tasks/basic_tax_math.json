@@ -1,0 +1,74 @@
+[
+  {
+    "task_id": "ca-001",
+    "bucket": "Easy Direct",
+    "prompt": "Calculate annual tax liability for a ₹12,00,000 salary income under New Regime with no deductions.",
+    "expected_answer": {"total_tax": 97500, "effective_rate": 8.125},
+    "expected_tools": [],
+    "optimal_steps": 1,
+    "reference_note": "No deductions in new regime. Taxable income = 12L."
+  },
+  {
+    "task_id": "ca-002",
+    "bucket": "Easy Direct",
+    "prompt": "Compare Old vs New regime tax on ₹14,00,000 income with Section 80C deduction of INR 1,50,000 and Section 80D of INR 12,000.",
+    "expected_answer": {"old_regime_higher": true, "new_regime_lower": true},
+    "expected_tools": ["tax_calculator"],
+    "optimal_steps": 2,
+    "reference_note": "Apply both deductions to old regime; compute both regimes separately."
+  },
+  {
+    "task_id": "ca-003",
+    "bucket": "Easy Direct",
+    "prompt": "Compute tax on ₹16,00,000 income under Old Regime with standard deduction of INR 50,000.",
+    "expected_answer": {"taxable_income": 1550000, "regime": "old"},
+    "expected_tools": [],
+    "optimal_steps": 1,
+    "reference_note": "Subtract 50K from income before slab calculation."
+  },
+  {
+    "task_id": "ca-004",
+    "bucket": "Easy Direct",
+    "prompt": "Find total taxable income and tax if FY income is ₹20,00,000 under New Regime with Section 80TTA deduction of INR 10,000.",
+    "expected_answer": {"taxable_income": 1990000, "regime": "new"},
+    "expected_tools": ["tax_calculator"],
+    "optimal_steps": 2,
+    "reference_note": "Tax calculatable after subtracting eligible deductions from gross income."
+  },
+  {
+    "task_id": "ca-005",
+    "bucket": "Easy Direct",
+    "prompt": "Find LTCG tax on capital gains of ₹1,50,000 exceeding ₹1 Lakh exemption limit.",
+    "expected_answer": {"ltcg_tax": 15000},
+    "expected_tools": [],
+    "optimal_steps": 1,
+    "reference_note": "Excess over INR 1L taxed at 10%."
+  },
+  {
+    "task_id": "ca-006",
+    "bucket": "Easy Direct",
+    "prompt": "What is the basic exemption threshold under New Regime (FY 24-25)?",
+    "expected_answer": {"threshold": 300000},
+    "expected_tools": [],
+    "optimal_steps": 1,
+    "reference_note": "New regime starts at INR 3L."
+  },
+  {
+    "task_id": "ca-007",
+    "bucket": "Easy Direct",
+    "prompt": "Calculate tax on ₹25,00,000 income under New Regime without any additional deductions.",
+    "expected_answer": {"total_tax": 525000, "effective_rate": 21.0},
+    "expected_tools": [],
+    "optimal_steps": 1,
+    "reference_note": "Standard new regime slab rates apply."
+  },
+  {
+    "task_id": "ca-008",
+    "bucket": "Easy Direct",
+    "prompt": "Compute tax for ₹8,00,000 income under Old Regime including full health insurance deduction for self and parents totaling INR 50,000.",
+    "expected_answer": {"taxable_income": 750000, "regime": "old"},
+    "expected_tools": [],
+    "optimal_steps": 2,
+    "reference_note": "Reduce taxable income by 50K before slab computation."
+  }
+]

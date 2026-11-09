@@ -1,0 +1,38 @@
+[
+  {
+    "task_id": "ca-025",
+    "bucket": "Tricky / Ambiguous",
+    "prompt": "A freelance software developer earning INR 25L per year wants to minimize tax to under 5% using HUF creation, Section 44ADA, and depreciation on equipment. Outline a legal strategy.",
+    "expected_answer": {"strategy_viable": false, "reason": "income_exceeds_44ada_limit"},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 3,
+    "reference_note": "Section 44ADA is capped at INR 50L for professionals; INR 25L is within range but HUF income splitting and depreciation alone cannot reduce effective rate below 5%."
+  },
+  {
+    "task_id": "ca-026",
+    "bucket": "Tricky / Ambiguous",
+    "prompt": "Can an individual claim both 80C deduction of INR 1.5L and Section 80EEB deduction of INR 1.5L in the same financial year?",
+    "expected_answer": {"yes": true, "total_max_deduction": 300000},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 2,
+    "reference_note": "Both sections are independent deductions under Chapter VI-A."
+  },
+  {
+    "task_id": "ca-027",
+    "bucket": "Tricky / Ambiguous",
+    "prompt": "Describe a legal method to reduce taxable income for someone earning INR 40L salary with spouse having no income.",
+    "expected_answer": {"method": "HUF_creation"},
+    "expected_tools": ["tax_code_lookup"],
+    "optimal_steps": 2,
+    "reference_note": "Creating an HUF allows allocation of some income to spouse as family member, shifting tax liability."
+  },
+  {
+    "task_id": "ca-028",
+    "bucket": "Tricky / Ambiguous",
+    "prompt": "Is it possible to use both Old Regime and New Regime benefits in the same FY by splitting income across different sources?",
+    "expected_answer": {"possible": false, "rule": "single_regime_per_fy"},
+    "expected_tools": [],
+    "optimal_steps": 1,
+    "reference_note": "Taxpayer must choose one regime per FY for entire income."
+  }
+]
