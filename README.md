@@ -300,11 +300,11 @@ AI-Project/
 - [x] Phase 3: Multi-Provider Pools (Groq, Cerebras, Together, OpenAI, Gemini) + Secrets Manager
 - [x] Phase 4: Personal CA Agent + 28-Task Benchmark + Deterministic Scorer
 - [x] Phase 5: 3-Policy Benchmark + Cost vs Pass-Rate Chart + Documentation
-- [ ] Dockerfile + docker-compose for containerized deployment
-- [ ] GitHub Actions CI (unit tests + benchmark on push)
-- [ ] Learned router (replace rules with classifier trained on eval feedback)
-- [ ] Redis cache + PostgreSQL for production scale
-- [ ] Prometheus metrics + Grafana dashboard
+- [x] Dockerfile + docker-compose for containerized deployment
+- [x] GitHub Actions CI (unit tests + benchmark on push)
+- [x] Learned router (replace rules with classifier trained on eval feedback)
+- [x] Redis cache + PostgreSQL for production scale
+- [x] Prometheus metrics + Grafana dashboard
 
 ---
 
