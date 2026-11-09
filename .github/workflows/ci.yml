@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHONPATH: /github/workspace
+
+jobs:
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: |
+          PYTHONPATH=. python -c "
+          from tests.test_router import *
+          from tests.test_circuit_breaker import *
+          test_route_simple(); test_route_complex_keyword(); test_session_sticky()
+          test_circuit_breaker_closed_to_open(); test_circuit_breaker_reset()
+          print('All unit tests pass')
+          "
+
+  benchmark:
+    name: Benchmark (Mock)
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Run benchmark with mock providers
+        run: |
+          PYTHONPATH=. python evals/benchmark.py
+
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: evals/results.json
+          retention-days: 7
+
+      - name: Generate chart
+        run: |
+          python evals/visualize.py
+
+      - name: Upload chart
+        uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-chart
+          path: evals/benchmark_chart.png
+          retention-days: 7
+
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: |
+          docker build -t ca-gateway:test .
+
+      - name: Test container starts
+        run: |
+          docker run -d --name test-gateway -p 8000:8000 ca-gateway:test
+          sleep 5
+          curl -f http://localhost:8000/health || exit 1
+          docker stop test-gateway
+
+  lint:
+    name: Lint & Style
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lint tools
+        run: |
+          pip install ruff black
+
+      - name: Run ruff
+        run: |
+          ruff check app/ evals/ tests/
+
+      - name: Run black --check
+        run: |
+          black --check app/ evals/ tests/
