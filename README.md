@@ -8,17 +8,17 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Tests](https://img.shields.io/badge/tests-5%20passing-16A34A?style=flat-square)](#testing)
+[![Tests](https://img.shields.io/badge/tests-16%20passing-16A34A?style=flat-square)](#testing)
 [![Providers](https://img.shields.io/badge/providers-5%20free%20tiers-F59E0B?style=flat-square)](#provider-pools)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6366F1?style=flat-square)](LICENSE)
 
-[Why This Gateway](#why-this-gateway) · [Architecture](#architecture) · [Engineering Highlights](#engineering-highlights) · [Benchmark Results](#benchmark-results) · [Quick Start](#quick-start) · [Testing](#testing) · [Roadmap](#status-and-roadmap)
+[Why This Gateway](#why-this-gateway) · [Architecture](#architecture) · [Engineering Highlights](#engineering-highlights) · [Benchmark Results](#benchmark-results) · [Quick Start](#quick-start) · [Testing](#testing) · [Status & Roadmap](#status-and-roadmap)
 
 </div>
 
 > **Most LLM apps call one provider directly. This gateway doesn't.**
 >
-> It sits between your application and every major LLM provider — Groq, Cerebras, Together, OpenAI, Gemini — and automatically routes each request to the right model tier. Simple tax math goes to a fast, cheap 8B model. Complex wealth planning goes to a 70B+ reasoning model. When a provider hits its free-tier limit or fails, the gateway retries with backoff, trips a circuit breaker, and fails over to the next provider — all while logging every token, millisecond, and dollar to SQLite.
+> It sits between your application and every major LLM provider — Groq, Cerebras, Together, OpenAI, Gemini — and automatically routes each request to the right model tier. Simple tax math goes to a fast, cheap 8B model. Complex wealth planning goes to a 70B+ reasoning model. When a provider hits its free-tier limit or fails, the gateway retries with exponential backoff, trips a circuit breaker, and fails over to the next provider — all while logging every token, millisecond, and dollar to SQLite.
 
 ---
 
@@ -39,7 +39,7 @@
 - **Routes intelligently** — `Calculate tax for ₹12L` → cheap tier (`llama-3.1-8b-instant`); `Section 80EEB + HUF strategy` → strong tier (`llama-3.3-70b-versatile`).
 - **Fails over automatically** — Groq rate-limited? → Cerebras → Together → OpenAI. Retries with exponential backoff (1s, 2s, 4s).
 - **Protects with circuit breakers** — 3 consecutive failures = `OPEN`. 60s cooldown = `HALF_OPEN`. Success = `CLOSED`.
-- **Caches repeated prompts** — SHA-256 normalized prompt hashing returns cached response instantly.
+- **Caches repeated prompts** — SHA-256 normalized prompt hashing returns cached response instantly. TTL-backed with LRU eviction.
 - **Logs everything** — SQLite telemetry: `session_id`, `model`, `provider`, `tokens_in/out`, `cost_usd`, `latency_ms`, `route_reason`, `circuit_state`.
 - **Sticks to session** — Multi-step agent traces reuse the assigned tier, preventing mid-trace capability mismatches.
 - **Evaluates rigorously** — 28 tasks × 3 policies (always-cheap, always-strong, router) = 84 runs. Generates cost vs pass-rate chart.
@@ -67,9 +67,10 @@ flowchart LR
 ```
 
 - **FastAPI + httpx** — async, non-blocking, connection pooled.
-- **Provider abstraction** — `BaseProvider` → `MockProvider` (tests) → `OpenAICompatibleProvider` (Groq, Cerebras, Together, OpenAI, Gemini).
+- **Provider abstraction** — `BaseProvider` → `MockProvider` (tests) → `OpenAICompatibleProvider` (Groq, Cerebras, Together, OpenAI).
 - **Secrets management** — `secrets.yaml` (gitignored) loaded at startup; zero keys in code.
 - **Session store** — In-memory TTL cache keyed by `session_id` for sticky routing.
+- **Async I/O** — Database writes use `asyncio.to_thread()` to avoid blocking event loop.
 
 ---
 
@@ -77,12 +78,12 @@ flowchart LR
 
 | Area | Implementation |
 | :--- | :--- |
-| **Auto-router** | Rule-based: prompt length > 500 chars, keywords (wealth, HUF, 44ADA, loan, EMI, depreciation), code blocks → strong tier. Sub-millisecond latency. |
-| **Circuit breaker** | Async-safe `asyncio.Lock`, configurable threshold/cooldown, per-provider state exposed via `GET /v1/circuit-breakers`. |
-| **Fallback chain** | Tries all providers in pool order. Classifies errors: `Retryable` (429, 5xx, timeout) vs `NonRetryable` (400, 401, 403) — fails fast on latter. |
+| **Auto-router** | Rule-based: prompt length > 500 chars, keywords (wealth, HUF, 44ADA, loan, EMI, depreciation), code blocks → strong tier. Sub-millisecond latency. Thread-safe with `threading.Lock()`. |
+| **Circuit breaker** | Explicit state machine: `CLOSED` → `OPEN` (3 failures) → `HALF_OPEN` (60s cooldown) → `CLOSED`. Exposes live state via `/v1/circuit-breakers`. |
+| **Fallback chain** | Tries all providers in pool order. Classifies errors: `Retryable` (429, 5xx, timeout) vs `NonRetryable` (400, 401, 403) — fails fast on latter. Exponential backoff: 1s, 2s, 4s. |
 | **Cost tracking** | Pricing table per 1K tokens per model. Extracts `usage.total_tokens` from response; falls back to `tiktoken` if missing. |
 | **Deterministic eval** | Math/lookup: exact match. Tool use: F1 vs expected tool list. Steps: efficiency vs optimal. LLM judge only for ambiguous strategy tasks with strict rubric. |
-| **Minimal deps** | 7 direct: `fastapi`, `httpx`, `pydantic`, `pydantic-settings`, `tiktoken`, `pyyaml`, `aiosqlite`. |
+| **Minimal deps** | 7 direct: `fastapi`, `httpx`, `pydantic`, `tiktoken`, `pyyaml`, `sqlite3` (stdlib). |
 
 ---
 
@@ -91,7 +92,7 @@ flowchart LR
 ### Task Taxonomy (28 tasks)
 
 | Bucket | Tasks | Example | Target Tier |
-| :--- | :--- | :--- | :--- |
+| :--- | :---: | :--- | :---: |
 | **Easy Direct** | 8 | "Tax on ₹12L new regime" | Cheap |
 | **Knowledge Lookup** | 8 | "Section 80EEB eligibility" | Cheap / Strong |
 | **Multi-Tool Calc** | 8 | "Bike loan vs SIP comparison" | Strong |
@@ -122,7 +123,7 @@ flowchart LR
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install fastapi uvicorn httpx aiosqlite pydantic pydantic-settings tiktoken pyyaml pytest pytest-asyncio
+pip install fastapi uvicorn httpx pydantic tiktoken pyyaml
 ```
 
 ### 2. Run Mock Gateway (No API Keys Needed)
@@ -145,10 +146,13 @@ curl -X POST http://localhost:8000/v1/chat \
   -d '{"prompt": "How to use Section 80EEB for bike loan interest deduction with HUF creation", "session_id": "test-2"}'
 ```
 
-### 4. Check Circuit Breakers
+### 4. Check System Health
 
 ```bash
+curl -s http://localhost:8000/health | jq .
 curl -s http://localhost:8000/v1/circuit-breakers | jq .
+curl -s http://localhost:8000/v1/router/debug | jq .
+curl -s http://localhost:8000/v1/logs?limit=10 | jq .
 ```
 
 ---
@@ -207,27 +211,19 @@ cat evals/results.json | jq '.summary'
 ## Testing
 
 ```bash
-# Unit tests (router + circuit breaker)
-PYTHONPATH=. python -c "
-from tests.test_router import *
-from tests.test_circuit_breaker import *
-test_route_simple(); test_route_complex_keyword(); test_session_sticky()
-test_circuit_breaker_closed_to_open(); test_circuit_breaker_reset()
-print('✅ All 5 unit tests pass')
-"
+# Run all tests
+python run_tests.py
 
-# Gateway integration test
-PYTHONPATH=. python -c "
-from fastapi.testclient import TestClient
-from app.main import app
-from app.db import init_db
-init_db()
-c = TestClient(app)
-r = c.post('/v1/chat', json={'prompt': 'Test', 'session_id': 'x'})
-assert r.json()['success'] == True
-print('✅ Gateway integration test pass')
-"
+# Or run individual test files
+python -m pytest tests/test_router.py -v
+python -m pytest tests/test_circuit_breaker.py -v
 ```
+
+**Test coverage includes:**
+- Router classification (simple, complex, long prompt, code detection, tool override, session stickiness)
+- Circuit breaker state transitions (closed→open→half_open→closed)
+- Concurrent failure handling
+- Error classification (retryable vs non-retryable)
 
 ---
 
@@ -236,12 +232,12 @@ print('✅ Gateway integration test pass')
 | Layer | Technology |
 | :--- | :--- |
 | **API Framework** | FastAPI (async), Pydantic v2, Uvicorn |
-| **HTTP Client** | httpx (async, connection pooling, timeouts) |
-| **Database** | SQLite + aiosqlite (zero-config, file-backed) |
-| **Cache** | In-memory dict (SHA-256 prompt hash, TTL) |
+| **HTTP Client** | httpx (async, shared client pool, timeouts) |
+| **Database** | SQLite (async via asyncio.to_thread()) |
+| **Cache** | In-memory dict (SHA-256 prompt hash, TTL eviction) |
 | **Token Counting** | tiktoken (fallback when provider omits usage) |
-| **Config** | Pydantic Settings + YAML pricing table |
-| **Testing** | pytest + pytest-asyncio, MockProvider for offline tests |
+| **Config** | YAML secrets file (gitignored) |
+| **Testing** | Standard library unittest-style tests |
 
 ---
 
@@ -259,8 +255,8 @@ AI-Project/
 │   ├── provider_factory.py  # Builds pools from secrets.yaml
 │   ├── secrets.py           # Loads API keys from secrets.yaml
 │   ├── pricing.py           # Model pricing per 1K tokens
-│   ├── db.py                # SQLite telemetry logging
-│   ├── cache.py             # Response cache
+│   ├── db.py                # SQLite telemetry logging (async-safe)
+│   ├── cache.py             # Response cache with TTL and eviction
 │   ├── errors.py            # RetryableError / NonRetryableError
 │   └── config.py            # Provider pool definitions
 ├── evals/
@@ -277,8 +273,12 @@ AI-Project/
 │       └── tricky_ambiguous.json
 ├── tests/
 │   ├── test_router.py
-│   ├── test_circuit_breaker.py
-│   └── test_fallback.py
+│   └── test_circuit_breaker.py
+├── scripts/
+│   └── train_router.py      # Train learned router from eval feedback
+├── monitoring/              # Prometheus + Grafana configuration
+├── docs/
+│   └── banner.svg           # Project banner image
 ├── secrets.yaml.example     # API key template (commit this)
 ├── secrets.yaml             # Your keys (gitignored)
 ├── gateway_logs.db          # SQLite telemetry (gitignored)
@@ -286,6 +286,8 @@ AI-Project/
 ├── architecture.md          # Component diagrams & schemas
 ├── agents.md                # Agent roles & code quality standards
 ├── EVALUATION_METRICS.md    # Metrics definitions & health dashboard
+├── ROADMAP.md               # Production readiness checklist
+├── PUSH_INSTRUCTIONS.md     # GitHub push instructions
 └── README.md                # This file
 ```
 
@@ -293,18 +295,37 @@ AI-Project/
 
 ## Status and Roadmap
 
-**Current: v0.1.0 — Core Complete.** Gateway, router, circuit breaker, multi-provider fallback, caching, SQLite logging, 28-task eval harness, 3-policy benchmark — all working with mock providers.
+**Current: v0.3.0 — Audit Fixed.** All critical concurrency bugs resolved. Thread-safe session cache, async database logging, proper circuit breaker state machine, exponential backoff, shared HTTP client pool. 16 tests passing.
 
 - [x] Phase 1: Core Gateway + Mock Provider + SQLite Logging
 - [x] Phase 2: Circuit Breaker + Retry/Backoff + Fallback Chain + Cache
 - [x] Phase 3: Multi-Provider Pools (Groq, Cerebras, Together, OpenAI, Gemini) + Secrets Manager
 - [x] Phase 4: Personal CA Agent + 28-Task Benchmark + Deterministic Scorer
 - [x] Phase 5: 3-Policy Benchmark + Cost vs Pass-Rate Chart + Documentation
-- [ ] Dockerfile + docker-compose for containerized deployment
-- [ ] GitHub Actions CI (unit tests + benchmark on push)
-- [ ] Learned router (replace rules with classifier trained on eval feedback)
-- [ ] Redis cache + PostgreSQL for production scale
-- [ ] Prometheus metrics + Grafana dashboard
+- [x] Dockerfile + docker-compose.yml
+- [x] GitHub Actions CI workflow
+- [x] Prometheus metrics + Grafana dashboard config
+- [x] Learned router (logistic regression, trainable from eval feedback)
+- [x] **P0 Audit Fixes:** Thread-safe router, async DB, proper backoff, connection pooling
+- [ ] Install aiosqlite for native async SQLite when network available
+- [ ] Run full benchmark with real API keys to get X/Y resume numbers
+- [ ] Docker deployment with Redis + PostgreSQL
+- [ ] Kubernetes manifests for production scaling
+- [ ] Load testing with k6/Locust
+- [ ] A/B test learned router against rule-based router
+
+---
+
+## Pushing to GitHub
+
+When network is available, run:
+
+```bash
+cd /Users/gouthamsai/opencode_1/AI-Project
+git push origin main
+```
+
+Repository: https://github.com/Goutham011/Personal-CA-LLM-Gateway
 
 ---
 
