@@ -1,6 +1,6 @@
 """Multi-provider fallback with exponential backoff and proper error handling."""
 import asyncio
-from typing import List, Dict, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 if TYPE_CHECKING:
     from app.providers import BaseProvider
@@ -11,9 +11,9 @@ NON_RETRYABLE_CODES = {400, 401, 403}
 
 
 async def call_with_fallback(
-    providers: List["BaseProvider"],
-    messages: List[Dict],
-    model: Optional[str] = None,
+    providers: list["BaseProvider"],
+    messages: list[Dict],
+    model: str | None = None,
     max_retries: int = 3,
 ) -> dict:
     """
@@ -68,15 +68,11 @@ def _is_retryable(exception: Exception) -> bool:
             return True
 
     # Check for known retryable error types
-    from app.errors import RetryableError, NonRetryableError
+    from app.errors import NonRetryableError, RetryableError
     if isinstance(exception, RetryableError):
         return True
     if isinstance(exception, NonRetryableError):
         return False
 
     # Network errors are generally retryable
-    if "network" in error_msg or "timeout" in error_msg or "connection" in error_msg:
-        return True
-
-    # Default to non-retryable for unknown errors
-    return False
+    return "network" in error_msg or "timeout" in error_msg or "connection" in error_msg

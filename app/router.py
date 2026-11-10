@@ -1,8 +1,11 @@
 """Auto-router with session stickiness and prompt validation."""
 import re
-import time
 import threading
-from typing import Dict, List, Optional, Tuple
+import time
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from typing import Dict, List, Optional, Tuple
 
 # Keyword sets for classification (all lowercase for matching)
 COMPLEX_KEYWORDS = {
@@ -37,11 +40,11 @@ class SessionEntry:
 
 
 # In-memory session store with thread-safe locking
-_SESSION_CACHE: Dict[str, SessionEntry] = {}
+_SESSION_CACHE: dict[str, SessionEntry] = {}
 _CACHE_LOCK = threading.Lock()
 
 
-def route(prompt: str, tools: list, session_id: Optional[str] = None) -> Dict:
+def route(prompt: str, tools: list, session_id: str | None = None) -> dict:
     """
     Determine which model tier should handle this request.
 
@@ -83,7 +86,7 @@ def route(prompt: str, tools: list, session_id: Optional[str] = None) -> Dict:
     return result
 
 
-def _classify_prompt(prompt: str, tools: list) -> Tuple[str, str]:
+def _classify_prompt(prompt: str, tools: list) -> tuple[str, str]:
     """Classify prompt complexity into cheap or strong tier."""
     reasons = []
     lower_prompt = prompt.lower()
@@ -122,7 +125,6 @@ def _classify_prompt(prompt: str, tools: list) -> Tuple[str, str]:
 
 def clear_sessions(expire_only: bool = False):
     """Clear expired sessions and optionally all sessions."""
-    now = time.time()
     with _CACHE_LOCK:
         to_remove = []
         for sid, entry in _SESSION_CACHE.items():

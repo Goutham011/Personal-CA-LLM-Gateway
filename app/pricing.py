@@ -1,6 +1,4 @@
-from typing import Dict
-
-PRICING: Dict[str, Dict[str, float]] = {
+PRICING: dict[str, dict[str, float]] = {
     "groq": {
         "llama-3.1-8b-instant": 0.0005,
         "llama-3.3-70b-versatile": 0.0015,

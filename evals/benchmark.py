@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime
 
 async def load_tasks() -> List[Dict]:
-    base = Path("/Users/gouthamsai/opencode_1/AI-Project")
+    base = Path(__file__).parent.parent
     task_dir = base / "evals" / "tasks"
     
     all_tasks = []
@@ -108,7 +108,7 @@ async def main():
         "details": all_results,
     }
     
-    output_path = "/Users/gouthamsai/opencode_1/AI-Project/evals/results.json"
+    output_path = Path(__file__).parent / "results.json"
     with open(output_path, "w") as f:
         json.dump(output, f, indent=2)
     

@@ -3,8 +3,8 @@ from typing import List, Optional
 
 class ChatRequest(BaseModel):
     prompt: str
-    session_id: Optional[str] = None
-    tools: List[str] = []
+    session_id: str | None = None
+    tools: list[str] = []
 
 class ChatResponse(BaseModel):
     answer: str

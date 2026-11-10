@@ -8,10 +8,9 @@ Provides metrics collection for:
 - Cache performance
 - Routing decisions
 """
-from typing import Dict, Optional
 
 # Simple in-memory metrics storage (replaces Prometheus for simplicity)
-_metrics: Dict[str, Dict] = {
+_metrics: dict[str, dict] = {
     "requests_total": {},
     "latency_seconds": {},
     "cost_usd_total": {},
@@ -22,7 +21,7 @@ _metrics: Dict[str, Dict] = {
 }
 
 
-def inc(metric: str, labels: Dict[str, str]):
+def inc(metric: str, labels: dict[str, str]):
     """Increment a counter metric."""
     key = "_".join([f"{k}_{v}" for k, v in sorted(labels.items())])
     if metric not in _metrics:
@@ -30,7 +29,7 @@ def inc(metric: str, labels: Dict[str, str]):
     _metrics[metric][key] = _metrics[metric].get(key, 0) + 1
 
 
-def observe(metric: str, value: float, labels: Dict[str, str]):
+def observe(metric: str, value: float, labels: dict[str, str]):
     """Observe a histogram/summary metric."""
     key = "_".join([f"{k}_{v}" for k, v in sorted(labels.items())])
     if metric not in _metrics:
@@ -40,7 +39,7 @@ def observe(metric: str, value: float, labels: Dict[str, str]):
     _metrics[metric][key].append(value)
 
 
-def get_metrics() -> Dict:
+def get_metrics() -> dict:
     """Get all metrics in a format suitable for export."""
     return {
         metric: {
@@ -61,10 +60,10 @@ def reset_metrics():
 class Counter:
     def __init__(self, name, doc, labelnames=None):
         self.name = name
-    
+
     def labels(self, **kwargs):
         return self
-    
+
     def inc(self, amount=1):
         inc(self.name, kwargs)
 
@@ -72,10 +71,10 @@ class Counter:
 class Histogram:
     def __init__(self, name, doc, buckets=None):
         self.name = name
-    
+
     def labels(self, **kwargs):
         return self
-    
+
     def observe(self, value):
         observe(self.name, value, {})
 
@@ -83,10 +82,10 @@ class Histogram:
 class Gauge:
     def __init__(self, name, doc):
         self.name = name
-    
+
     def labels(self, **kwargs):
         return self
-    
+
     def set(self, value):
         inc(self.name, {"value": str(value)})
 

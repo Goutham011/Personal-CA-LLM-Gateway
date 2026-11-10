@@ -3,9 +3,9 @@ import asyncio
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Optional, Generator
+from typing import Generator
 
-DB_PATH = Path("/Users/gouthamsai/opencode_1/AI-Project/gateway_logs.db")
+DB_PATH = Path(__file__).parent.parent / "gateway_logs.db"
 
 _schema = """
 CREATE TABLE IF NOT EXISTS logs (

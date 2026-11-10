@@ -1,14 +1,17 @@
 """Provider implementations with connection pooling and proper error handling."""
 import asyncio
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
 import httpx
+from typing import TYPE_CHECKING
 
-from app.errors import RetryableError, NonRetryableError
+if TYPE_CHECKING:
+    from typing import Dict, List, Optional
+
 from app.circuit_breaker import CircuitBreaker
+from app.errors import NonRetryableError, RetryableError
 
 # Shared client pool to avoid per-request overhead
-_provider_clients: Dict[str, httpx.AsyncClient] = {}
+_provider_clients: dict[str, httpx.AsyncClient] = {}
 
 
 def _get_client(base_url: str) -> httpx.AsyncClient:
@@ -32,17 +35,17 @@ async def _close_clients():
 class BaseProvider(ABC):
     """Base class for LLM providers."""
 
-    def __init__(self, name: str, default_model: str, pricing: Dict[str, float] = None):
+    def __init__(self, name: str, default_model: str, pricing: dict[str, float] | None = None):
         self.name = name
         self.default_model = default_model
         self.circuit_breaker = CircuitBreaker()
         self._pricing = pricing or {default_model: 0.001}
 
     @abstractmethod
-    async def generate(self, messages: List[Dict], model: Optional[str] = None) -> Dict:
+    async def generate(self, messages: list[dict], model: str | None = None) -> dict:
         pass
 
-    def cost(self, input_tokens: int, output_tokens: int, model: Optional[str] = None) -> float:
+    def cost(self, input_tokens: int, output_tokens: int, model: str | None = None) -> float:
         """Calculate cost based on token usage and pricing table."""
         model_name = model or self.default_model
         rate = self._pricing.get(model_name, 0.001)
@@ -53,14 +56,19 @@ class BaseProvider(ABC):
 class MockProvider(BaseProvider):
     """Mock provider for testing without real API calls."""
 
-    def __init__(self, name: str = "mock", default_model: str = "mock-model",
-                 should_fail: bool = False, fail_code: int = 500):
+    def __init__(
+        self,
+        name: str = "mock",
+        default_model: str = "mock-model",
+        should_fail: bool = False,
+        fail_code: int = 500,
+    ):
         super().__init__(name, default_model, {name: 0.0, default_model: 0.0})
         self.should_fail = should_fail
         self.fail_code = fail_code
         self.call_count = 0
 
-    async def generate(self, messages: List[Dict], model: Optional[str] = None) -> Dict:
+    async def generate(self, messages: list[dict], model: str | None = None) -> dict:
         self.call_count += 1
 
         if not self.circuit_breaker.allow_request():
@@ -86,13 +94,19 @@ class MockProvider(BaseProvider):
 class OpenAICompatibleProvider(BaseProvider):
     """Provider using OpenAI-compatible API format."""
 
-    def __init__(self, name: str, base_url: str, api_key: str,
-                 default_model: str, pricing: Dict[str, float] = None):
+    def __init__(
+        self,
+        name: str,
+        base_url: str,
+        api_key: str,
+        default_model: str,
+        pricing: dict[str, float] | None = None,
+    ):
         super().__init__(name, default_model, pricing)
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
 
-    async def generate(self, messages: List[Dict], model: Optional[str] = None) -> Dict:
+    async def generate(self, messages: list[dict], model: str | None = None) -> dict:
         if not self.circuit_breaker.allow_request():
             raise RetryableError(f"Circuit breaker OPEN for {self.name}")
 

@@ -1,15 +1,14 @@
 """FastAPI gateway with telemetry, metrics, and graceful error handling."""
 import asyncio
 import time
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
 from app.models import ChatRequest, ChatResponse
 from app.router import route, clear_sessions, get_session_count
 from app.provider_factory import get_cheap_pool, get_strong_pool
 from app.fallback import call_with_fallback
 from app.pricing import get_price
 from app.db import init_db, log_request
-from contextlib import asynccontextmanager
 
 # Initialize provider pools at module load
 cheap_pool = get_cheap_pool()
@@ -88,8 +87,6 @@ async def chat(req: ChatRequest):
     cleared = await clear_sessions(expire_only=True)
     if cleared > 0:
         print(f"Cleared {cleared} expired sessions")
-    
-    start = time.perf_counter()
     
     # Route decision (synchronous)
     route_info = route(req.prompt, req.tools, req.session_id)

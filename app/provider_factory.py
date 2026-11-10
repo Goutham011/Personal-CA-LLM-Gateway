@@ -1,9 +1,14 @@
-from typing import List, Optional
-from app.providers import OpenAICompatibleProvider, MockProvider
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.providers import OpenAICompatibleProvider
+
+from app.providers import MockProvider
 from app.secrets import get_api_key
 from app.config import CheapProviders as CheapConfig, StrongProviders as StrongConfig
 
-def build_provider(cfg: dict, fallback: bool = False) -> Optional[OpenAICompatibleProvider]:
+
+def build_provider(cfg: dict, fallback: bool = False) -> "OpenAICompatibleProvider | None":
     api_key = get_api_key(cfg["name"])
     if not api_key:
         if fallback:
@@ -16,7 +21,8 @@ def build_provider(cfg: dict, fallback: bool = False) -> Optional[OpenAICompatib
         default_model=cfg["model"],
     )
 
-def get_cheap_pool() -> List[OpenAICompatibleProvider]:
+
+def get_cheap_pool() -> list["OpenAICompatibleProvider"]:
     providers = []
     for cfg in CheapConfig:
         provider = build_provider(cfg, fallback=True)
@@ -24,7 +30,8 @@ def get_cheap_pool() -> List[OpenAICompatibleProvider]:
             providers.append(provider)
     return providers
 
-def get_strong_pool() -> List[OpenAICompatibleProvider]:
+
+def get_strong_pool() -> list["OpenAICompatibleProvider"]:
     providers = []
     for cfg in StrongConfig:
         provider = build_provider(cfg, fallback=True)

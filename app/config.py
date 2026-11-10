@@ -1,5 +1,3 @@
-import os
-
 CheapProviders = [
     {"name": "groq", "url": "https://api.groq.com/v1", "model": "llama-3.1-8b-instant"},
     {"name": "cerebras", "url": "https://api.cerebras.ai/v1", "model": "llama-3.1-8b"},
