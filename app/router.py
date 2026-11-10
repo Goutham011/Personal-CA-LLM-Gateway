@@ -1,7 +1,7 @@
 """Auto-router with session stickiness and prompt validation."""
-import asyncio
 import re
 import time
+import threading
 from typing import Dict, List, Optional, Tuple
 
 # Keyword sets for classification (all lowercase for matching)
@@ -38,16 +38,10 @@ class SessionEntry:
 
 # In-memory session store with thread-safe locking
 _SESSION_CACHE: Dict[str, SessionEntry] = {}
-_CACHE_LOCK = asyncio.Lock() if asyncio.get_event_loop().is_running() if hasattr(asyncio, 'get_event_loop') and not asyncio.get_event_loop().is_closed() else None else None
-if _CACHE_LOCK is None:
-    _CACHE_LOCK = asyncio.Lock()
+_CACHE_LOCK = threading.Lock()
 
 
-async def route(
-    prompt: str,
-    tools: List[str],
-    session_id: Optional[str] = None,
-) -> Dict:
+def route(prompt: str, tools: list, session_id: Optional[str] = None) -> Dict:
     """
     Determine which model tier should handle this request.
 
@@ -60,7 +54,7 @@ async def route(
 
     # Check session stickiness first
     if session_id:
-        async with _CACHE_LOCK:
+        with _CACHE_LOCK:
             session = _SESSION_CACHE.get(session_id)
             if session and not session.is_expired():
                 latency = (time.perf_counter() - start) * 1000
@@ -83,13 +77,13 @@ async def route(
 
     # Store session if provided
     if session_id:
-        async with _CACHE_LOCK:
+        with _CACHE_LOCK:
             _SESSION_CACHE[session_id] = SessionEntry(pool, reason)
 
     return result
 
 
-def _classify_prompt(prompt: str, tools: List[str]) -> Tuple[str, str]:
+def _classify_prompt(prompt: str, tools: list) -> Tuple[str, str]:
     """Classify prompt complexity into cheap or strong tier."""
     reasons = []
     lower_prompt = prompt.lower()
@@ -126,12 +120,12 @@ def _classify_prompt(prompt: str, tools: List[str]) -> Tuple[str, str]:
         return "cheap", "simple-direct-question"
 
 
-async def clear_sessions(expire_only: bool = False):
+def clear_sessions(expire_only: bool = False):
     """Clear expired sessions and optionally all sessions."""
     now = time.time()
-    to_remove = []
-    async with _CACHE_LOCK:
-        for sid, entry in list(_SESSION_CACHE.items()):
+    with _CACHE_LOCK:
+        to_remove = []
+        for sid, entry in _SESSION_CACHE.items():
             if expire_only:
                 if entry.is_expired():
                     to_remove.append(sid)
@@ -146,4 +140,5 @@ async def clear_sessions(expire_only: bool = False):
 
 def get_session_count() -> int:
     """Get active session count."""
-    return len([s for s in _SESSION_CACHE.values() if not s.is_expired()])
+    with _CACHE_LOCK:
+        return len([s for s in _SESSION_CACHE.values() if not s.is_expired()])

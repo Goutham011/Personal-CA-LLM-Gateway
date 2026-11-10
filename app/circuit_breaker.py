@@ -1,4 +1,4 @@
-"""Circuit breaker state machine with proper async synchronization."""
+"""Circuit breaker state machine with proper synchronization."""
 import asyncio
 import time
 from enum import Enum
@@ -37,17 +37,13 @@ class CircuitBreaker:
     async def allow_request(self) -> bool:
         """Check if request should be allowed through."""
         async with self._lock:
-            return self._check_internal()
-
-    def _check_internal(self) -> bool:
-        """Internal check (must hold lock)."""
-        if self.state == State.OPEN:
-            elapsed = time.time() - self.last_failure_time
-            if elapsed > self.cooldown_seconds:
-                self.state = State.HALF_OPEN
-                return True
-            return False
-        return True
+            if self.state == State.OPEN:
+                elapsed = time.time() - self.last_failure_time
+                if elapsed > self.cooldown_seconds:
+                    self.state = State.HALF_OPEN
+                    return True
+                return False
+            return True
 
     async def record_success(self):
         """Record successful request and reset circuit."""
@@ -68,11 +64,15 @@ class CircuitBreaker:
                 self.state = State.OPEN
 
     def get_state(self) -> dict:
-        """Get current state and metadata (thread-safe snapshot)."""
+        """Get current state and metadata (synchronous snapshot)."""
+        time_until_half_open = 0
+        if self.state == State.OPEN:
+            elapsed = time.time() - self.last_failure_time
+            time_until_half_open = max(0, self.cooldown_seconds - elapsed)
+        
         return {
             "state": self.state.value,
             "failures": self.failures,
             "threshold": self.failure_threshold,
-            "last_failure_time": self.last_failure_time,
-            "time_until_half_open": max(0, self.cooldown_seconds - (time.time() - self.last_failure_time)) if self.state == State.OPEN else 0,
+            "time_until_half_open": round(time_until_half_open, 2),
         }
