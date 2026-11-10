@@ -76,3 +76,9 @@ class CircuitBreaker:
             "threshold": self.failure_threshold,
             "time_until_half_open": round(time_until_half_open, 2),
         }
+
+    async def reset(self):
+        """Reset circuit breaker to CLOSED state."""
+        async with self._lock:
+            self.failures = 0
+            self.state = State.CLOSED

@@ -87,3 +87,23 @@ def test_get_state_returns_metadata():
     assert "time_until_half_open" in state
     assert state["state"] == "closed"
     assert state["failures"] == 0
+
+
+def test_circuit_breaker_reset():
+    """Test that circuit breaker can be reset manually."""
+    cb = CircuitBreaker(failure_threshold=2, cooldown_seconds=60)
+    
+    async def run_test():
+        # Open the circuit
+        await cb.record_failure()
+        await cb.record_failure()
+        assert cb.get_state()["state"] == "open"
+        
+        # Reset should close it
+        await cb.reset()
+        state = cb.get_state()
+        assert state["state"] == "closed"
+        assert state["failures"] == 0
+        assert await cb.allow_request() == True
+    
+    asyncio.run(run_test())
