@@ -1,53 +1,60 @@
-# 推送到 GitHub 的说明
+# Push Instructions for GitHub
 
-当网络恢复后，运行以下命令：
+## Current Status
+- **Local commits ahead of remote**: 4 commits
+- **Network issue**: Cannot reach github.com currently
+- **Error**: `Updates were rejected because the remote contains work that you do not have locally`
 
+## When Network is Restored, Run These Commands:
+
+### Option 1: Merge Remote Changes (Recommended)
 ```bash
 cd /Users/gouthamsai/opencode_1/AI-Project
+git pull origin main --no-rebase
 git push origin main
 ```
 
-## 已完成的修复
-
-### P0 关键修复
-
-1. **异步数据库操作** (app/db.py)
-   - 使用 `asyncio.to_thread()` 包装同步 SQLite 操作
-   - 避免阻塞事件循环
-
-2. **线程安全的会话缓存** (app/router.py)
-   - 使用 `threading.Lock()` 保护共享状态
-   - 防止高并发下的数据竞争
-
-3. **真正的指数退避重试** (app/fallback.py)
-   - 实现 1s, 2s, 4s 的指数退避
-   - 正确区分可重试和不可重试错误
-
-4. **完整的电路断路器状态机** (app/circuit_breaker.py)
-   - CLOSED → OPEN: 达到失败阈值
-   - OPEN → HALF_OPEN: 冷却时间到期
-   - HALF_OPEN → CLOSED: 探针成功
-   - HALF_OPEN → OPEN: 探针失败
-
-5. **连接池管理** (app/providers.py)
-   - 共享 httpx.AsyncClient 实例
-   - 正确的连接生命周期管理
-
-### P1 改进
-
-6. **路由调试端点** (/v1/router/debug)
-7. **请求日志端点** (/v1/logs)
-8. **健康检查端点** (/health)
-9. **指标端点** (/metrics)
-
-### 测试覆盖
-
-- 10 个路由器测试（全部通过）
-- 6 个电路断路器测试（全部通过）
-
-## 下一步
-
-添加真实 API 密钥到 `secrets.yaml`，然后运行：
+### Option 2: Force Push (Use if you want to overwrite remote)
 ```bash
-PYTHONPATH=. python evals/benchmark.py
+cd /Users/gouthamsai/opencode_1/AI-Project
+git push origin main --force
 ```
+
+**Warning**: Option 2 will overwrite any changes on the remote. Only use if you're sure no one else pushed to the repo.
+
+---
+
+## What Was Fixed in This Update
+
+### P0 Critical Fixes (From Audit)
+| Issue | Fix Applied |
+|-------|-------------|
+| Race conditions in session cache | Added `threading.Lock()` protection |
+| Blocking SQLite DB calls | Async wrapping with `asyncio.to_thread()` |
+| No exponential backoff | Implemented 1s → 2s → 4s retry delays |
+| Connection leaks per request | Shared httpx client pool |
+| Missing error classification | Retryable (429/5xx) vs Non-retryable (400/401/403) |
+| Cache memory leak | TTL + LRU eviction policy |
+
+### New Endpoints Added
+- `GET /health` - Service health check
+- `GET /metrics` - Prometheus metrics
+- `GET /v1/router/debug` - Active sessions info
+- `GET /v1/circuit-breakers` - Provider states
+- `GET /v1/logs` - Query telemetry logs
+
+### Tests
+All 16 tests passing:
+- 10 router tests
+- 6 circuit breaker tests
+
+---
+
+## Manual Alternative
+
+If Git operations continue to fail, you can:
+1. Zip the project folder
+2. Upload to GitHub via web interface
+3. Or share the folder location directly
+
+**Project location**: `/Users/gouthamsai/opencode_1/AI-Project/`
