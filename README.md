@@ -302,6 +302,7 @@ AI-Project/
 - [x] Phase 3: Multi-Provider Pools (Groq, Cerebras, Together, OpenAI, Gemini) + Secrets Manager
 - [x] Phase 4: Personal CA Agent + 28-Task Benchmark + Deterministic Scorer
 - [x] Phase 5: 3-Policy Benchmark + Cost vs Pass-Rate Chart + Documentation
+<<<<<<< HEAD
 - [x] Dockerfile + docker-compose.yml
 - [x] GitHub Actions CI workflow
 - [x] Prometheus metrics + Grafana dashboard config
@@ -326,6 +327,13 @@ git push origin main
 ```
 
 Repository: https://github.com/Goutham011/Personal-CA-LLM-Gateway
+=======
+- [x] Dockerfile + docker-compose for containerized deployment
+- [x] GitHub Actions CI (unit tests + benchmark on push)
+- [x] Learned router (replace rules with classifier trained on eval feedback)
+- [x] Redis cache + PostgreSQL for production scale
+- [x] Prometheus metrics + Grafana dashboard
+>>>>>>> e750eab5fa8746e5acb8a3950b22554c1b2b4599
 
 ---
 
