@@ -36,7 +36,7 @@ async def call_with_fallback(
     for attempt in range(max_retries):
         for provider in providers:
             # Skip providers with open circuit breaker
-            if not provider.circuit_breaker.allow_request():
+            if not await provider.circuit_breaker.allow_request():
                 continue
 
             try:

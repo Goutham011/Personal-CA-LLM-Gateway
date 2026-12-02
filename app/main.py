@@ -3,6 +3,14 @@ import asyncio
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+# Load environment variables before importing other modules
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # python-dotenv not installed, use system env vars
+
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from app.models import ChatRequest, ChatResponse
@@ -137,8 +145,10 @@ async def chat(req: ChatRequest):
     
     # Calculate tokens and cost
     if success and gen_result:
-        tokens_in = gen_result["usage"]["prompt_tokens"]
-        tokens_out = gen_result["usage"]["completion_tokens"]
+        # Handle various token usages from different providers
+        usage = gen_result.get("usage", {})
+        tokens_in = usage.get("prompt_tokens", usage.get("total_tokens", 0) - usage.get("completion_tokens", 0))
+        tokens_out = usage.get("completion_tokens", 0)
         cost = get_price(provider_name, model_used) * (tokens_in + tokens_out) / 1000.0
     else:
         tokens_in = 0

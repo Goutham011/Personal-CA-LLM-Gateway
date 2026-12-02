@@ -142,7 +142,7 @@ class OpenAICompatibleProvider(BaseProvider):
         await self.circuit_breaker.record_failure()
 
         # Classify by status code
-        if response.status_code in (400, 401, 403):
+        if response.status_code in (400, 401, 403, 404):
             raise NonRetryableError(
                 f"HTTP {response.status_code} from {self.name}: {response.text[:200]}"
             )
