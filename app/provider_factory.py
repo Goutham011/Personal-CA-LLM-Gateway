@@ -3,7 +3,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from app.providers import OpenAICompatibleProvider
 
-from app.providers import MockProvider
+from app.providers import MockProvider, OpenAICompatibleProvider
 from app.secrets import get_api_key
 from app.config import CheapProviders as CheapConfig, StrongProviders as StrongConfig
 
@@ -19,6 +19,7 @@ def build_provider(cfg: dict, fallback: bool = False) -> "OpenAICompatibleProvid
         base_url=cfg["url"],
         api_key=api_key,
         default_model=cfg["model"],
+        header_type=cfg.get("header_type", "bearer"),
     )
 
 

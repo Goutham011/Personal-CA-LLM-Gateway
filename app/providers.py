@@ -71,17 +71,17 @@ class MockProvider(BaseProvider):
     async def generate(self, messages: list[dict], model: str | None = None) -> dict:
         self.call_count += 1
 
-        if not self.circuit_breaker.allow_request():
+        if not await self.circuit_breaker.allow_request():
             raise RetryableError(f"Circuit breaker OPEN for {self.name}")
 
         if self.should_fail:
             await asyncio.sleep(0.01)  # Simulate network delay
-            self.circuit_breaker.record_failure()
+            await self.circuit_breaker.record_failure()
             error_class = NonRetryableError if self.fail_code in (400, 401, 403) else RetryableError
             raise error_class(f"HTTP {self.fail_code}: Simulated error from {self.name}")
 
         await asyncio.sleep(0.01)  # Simulate latency
-        self.circuit_breaker.record_success()
+        await self.circuit_breaker.record_success()
 
         return {
             "choices": [{"message": {"content": f"Mock response from {self.name}"}}],
@@ -101,37 +101,45 @@ class OpenAICompatibleProvider(BaseProvider):
         api_key: str,
         default_model: str,
         pricing: dict[str, float] | None = None,
+        header_type: str = "bearer",  # "bearer" or "x-api-key"
     ):
         super().__init__(name, default_model, pricing)
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
+        self.header_type = header_type
 
     async def generate(self, messages: list[dict], model: str | None = None) -> dict:
-        if not self.circuit_breaker.allow_request():
+        if not await self.circuit_breaker.allow_request():
             raise RetryableError(f"Circuit breaker OPEN for {self.name}")
 
         selected_model = model or self.default_model
         client = _get_client(self.base_url)
 
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
+        if self.header_type == "x-api-key":
+            headers = {
+                "x-api-key": self.api_key,
+                "Content-Type": "application/json",
+            }
+        else:
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+            }
         payload = {"model": selected_model, "messages": messages}
 
         try:
             response = await client.post("/chat/completions", headers=headers, json=payload)
         except httpx.RequestError as exc:
-            self.circuit_breaker.record_failure()
+            await self.circuit_breaker.record_failure()
             raise RetryableError(f"Network error from {self.name}: {exc}")
 
         if response.status_code == 200:
-            self.circuit_breaker.record_success()
+            await self.circuit_breaker.record_success()
             data = response.json()
             data["provider"] = self.name
             return data
 
-        self.circuit_breaker.record_failure()
+        await self.circuit_breaker.record_failure()
 
         # Classify by status code
         if response.status_code in (400, 401, 403):

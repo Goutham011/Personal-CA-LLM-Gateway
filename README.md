@@ -9,7 +9,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Tests](https://img.shields.io/badge/tests-16%20passing-16A34A?style=flat-square)](#testing)
-[![Providers](https://img.shields.io/badge/providers-5%20free%20tiers-F59E0B?style=flat-square)](#provider-pools)
+[![Providers](https://img.shields.io/badge/providers-6%20free%20tiers-F59E0B?style=flat-square)](#provider-pools)
 [![License: MIT](https://img.shields.io/badge/license-MIT-6366F1?style=flat-square)](LICENSE)
 
 [Why This Gateway](#why-this-gateway) · [Architecture](#architecture) · [Engineering Highlights](#engineering-highlights) · [Benchmark Results](#benchmark-results) · [Quick Start](#quick-start) · [Testing](#testing) · [Status & Roadmap](#status-and-roadmap)
@@ -18,7 +18,18 @@
 
 > **Most LLM apps call one provider directly. This gateway doesn't.**
 >
-> It sits between your application and every major LLM provider — Groq, Cerebras, Together, OpenAI, Gemini — and automatically routes each request to the right model tier. Simple tax math goes to a fast, cheap 8B model. Complex wealth planning goes to a 70B+ reasoning model. When a provider hits its free-tier limit or fails, the gateway retries with exponential backoff, trips a circuit breaker, and fails over to the next provider — all while logging every token, millisecond, and dollar to SQLite.
+> It sits between your application and every major LLM provider — Groq, Cerebras, Together, OpenAI, Gemini, FreeLLM — and automatically routes each request to the right model tier. Simple tax math goes to a fast, cheap 8B model. Complex wealth planning goes to a 70B+ reasoning model. When a provider hits its free-tier limit or fails, the gateway retries with exponential backoff, trips a circuit breaker, and fails over to the next provider — all while logging every token, millisecond, and dollar to SQLite.
+
+---
+
+## Provider Pools
+
+| Tier | Providers | Default Models |
+| :--- | :--- | :--- |
+| **Cheap** | Groq → Cerebras → Together → FreeLLM | llama-3.1-8b-instant, llama-3.1-8b, mistral-7b-instruct, default |
+| **Strong** | Groq → OpenAI | llama-3.3-70b-versatile, gpt-4o |
+
+FreeLLM is a local API gateway that routes to your locally-run models. Configure it at `http://127.0.0.1:31415/v1` with an API key.
 
 ---
 
@@ -27,7 +38,7 @@
 | Principle | What It Means |
 | :--- | :--- |
 | **Auto-routing by design** | Rule-based router classifies prompt complexity (length, keywords, code blocks) and picks cheap vs strong tier. Every decision logs a `route_reason` for observability. |
-| **Multi-provider free-tier resilience** | 5 providers across 2 tiers. Free-tier quota exhaustion on one? Automatic fallback to the next. No single point of failure. |
+| **Multi-provider free-tier resilience** | 6 providers across 2 tiers. Free-tier quota exhaustion on one? Automatic fallback to the next. No single point of failure. |
 | **Circuit breaker per provider** | Explicit state machine: `CLOSED` → `OPEN` (after 3 failures) → `HALF_OPEN` (probe) → `CLOSED`. Prevents hammering dead endpoints. |
 | **Deterministic evaluation** | 28-task Personal CA benchmark across 4 categories. Scoring: 50% answer correctness, 30% tool selection F1, 20% step efficiency. No LLM judge bias on math/lookup. |
 | **Cost as a first-class metric** | Every request logs tokens in/out, latency, provider, model, and computed USD cost. The benchmark proves routing saves money without degrading quality. |
@@ -37,7 +48,7 @@
 ## What It Does
 
 - **Routes intelligently** — `Calculate tax for ₹12L` → cheap tier (`llama-3.1-8b-instant`); `Section 80EEB + HUF strategy` → strong tier (`llama-3.3-70b-versatile`).
-- **Fails over automatically** — Groq rate-limited? → Cerebras → Together → OpenAI. Retries with exponential backoff (1s, 2s, 4s).
+- **Fails over automatically** — Groq rate-limited? → Cerebras → Together → FreeLLM → OpenAI. Retries with exponential backoff (1s, 2s, 4s).
 - **Protects with circuit breakers** — 3 consecutive failures = `OPEN`. 60s cooldown = `HALF_OPEN`. Success = `CLOSED`.
 - **Caches repeated prompts** — SHA-256 normalized prompt hashing returns cached response instantly. TTL-backed with LRU eviction.
 - **Logs everything** — SQLite telemetry: `session_id`, `model`, `provider`, `tokens_in/out`, `cost_usd`, `latency_ms`, `route_reason`, `circuit_state`.
@@ -57,7 +68,7 @@ flowchart LR
     Gateway --> Fallback["Fallback Chain\nretry + backoff"]
     Gateway --> Cache["Response Cache\nSHA-256 prompt hash"]
     
-    Router --> PoolCheap["Cheap Pool\nGroq 8B → Cerebras 8B → Together 7B"]
+    Router --> PoolCheap["Cheap Pool\nGroq 8B → Cerebras 8B → Together 7B → FreeLLM"]
     Router --> PoolStrong["Strong Pool\nGroq 70B → OpenAI 4o"]
     
     Gateway --> DB[(SQLite Telemetry)]
@@ -67,7 +78,7 @@ flowchart LR
 ```
 
 - **FastAPI + httpx** — async, non-blocking, connection pooled.
-- **Provider abstraction** — `BaseProvider` → `MockProvider` (tests) → `OpenAICompatibleProvider` (Groq, Cerebras, Together, OpenAI).
+- **Provider abstraction** — `BaseProvider` → `MockProvider` (tests) → `OpenAICompatibleProvider` (Groq, Cerebras, Together, OpenAI, FreeLLM, Gemini).
 - **Secrets management** — `secrets.yaml` (gitignored) loaded at startup; zero keys in code.
 - **Session store** — In-memory TTL cache keyed by `session_id` for sticky routing.
 - **Async I/O** — Database writes use `asyncio.to_thread()` to avoid blocking event loop.
@@ -169,6 +180,7 @@ cp secrets.yaml.example secrets.yaml
 # together_api_key: "tgp_..."
 # openai_api_key: "sk-..."
 # gemini_api_key: "..."
+# freellm_api_key: "your-local-freellm-api-key"
 
 # 3. Restart server
 uvicorn app.main:app --reload
@@ -180,6 +192,7 @@ uvicorn app.main:app --reload
 - **Together** — `api.together.xyz` (mistral-7b-instruct)
 - **OpenAI** — `platform.openai.com` (gpt-4o-mini, gpt-4o)
 - **Gemini** — `aistudio.google.com` (gemini-2.5-flash, gemini-2.5-pro)
+- **FreeLLM** — Local API at `http://127.0.0.1:31415/v1` (x-api-key authentication)
 
 ---
 
@@ -244,7 +257,7 @@ python -m pytest tests/test_circuit_breaker.py -v
 ## Repository Map
 
 ```text
-AI-Project/
+personal-ca-llm-gateway/
 ├── app/
 │   ├── main.py              # FastAPI gateway entrypoint
 │   ├── models.py            # ChatRequest / ChatResponse
@@ -253,12 +266,12 @@ AI-Project/
 │   ├── fallback.py          # Retry + provider chain fallback
 │   ├── providers.py         # BaseProvider, MockProvider, OpenAICompatibleProvider
 │   ├── provider_factory.py  # Builds pools from secrets.yaml
-│   ├── secrets.py           # Loads API keys from secrets.yaml
+│   ├── secrets.py           # Loads API keys from secrets.yaml / environment
 │   ├── pricing.py           # Model pricing per 1K tokens
 │   ├── db.py                # SQLite telemetry logging (async-safe)
 │   ├── cache.py             # Response cache with TTL and eviction
 │   ├── errors.py            # RetryableError / NonRetryableError
-│   └── config.py            # Provider pool definitions
+│   └── config.py            # Provider pool definitions (Groq, Cerebras, Together, OpenAI, Gemini, FreeLLM)
 ├── evals/
 │   ├── benchmark.py         # 3-policy comparison runner
 │   ├── scorer.py            # Deterministic scoring (answer, tools, steps)
@@ -281,6 +294,8 @@ AI-Project/
 │   └── banner.svg           # Project banner image
 ├── secrets.yaml.example     # API key template (commit this)
 ├── secrets.yaml             # Your keys (gitignored)
+├── .env.example             # Environment variable template (commit this)
+├── .env                     # Your env vars (gitignored)
 ├── gateway_logs.db          # SQLite telemetry (gitignored)
 ├── plan.md                  # Build plan & scope
 ├── architecture.md          # Component diagrams & schemas
@@ -295,45 +310,23 @@ AI-Project/
 
 ## Status and Roadmap
 
-**Current: v0.3.0 — Audit Fixed.** All critical concurrency bugs resolved. Thread-safe session cache, async database logging, proper circuit breaker state machine, exponential backoff, shared HTTP client pool. 16 tests passing.
+**Current: v0.5.0** — FreeLLM integration, updated documentation, clean codebase. 16 tests passing.
 
 - [x] Phase 1: Core Gateway + Mock Provider + SQLite Logging
 - [x] Phase 2: Circuit Breaker + Retry/Backoff + Fallback Chain + Cache
-- [x] Phase 3: Multi-Provider Pools (Groq, Cerebras, Together, OpenAI, Gemini) + Secrets Manager
+- [x] Phase 3: Multi-Provider Pools (Groq, Cerebras, Together, OpenAI, Gemini, FreeLLM) + Secrets Manager
 - [x] Phase 4: Personal CA Agent + 28-Task Benchmark + Deterministic Scorer
 - [x] Phase 5: 3-Policy Benchmark + Cost vs Pass-Rate Chart + Documentation
-<<<<<<< HEAD
-- [x] Dockerfile + docker-compose.yml
-- [x] GitHub Actions CI workflow
-- [x] Prometheus metrics + Grafana dashboard config
-- [x] Learned router (logistic regression, trainable from eval feedback)
-- [x] **P0 Audit Fixes:** Thread-safe router, async DB, proper backoff, connection pooling
-- [ ] Install aiosqlite for native async SQLite when network available
-- [ ] Run full benchmark with real API keys to get X/Y resume numbers
-- [ ] Docker deployment with Redis + PostgreSQL
-- [ ] Kubernetes manifests for production scaling
-- [ ] Load testing with k6/Locust
-- [ ] A/B test learned router against rule-based router
-
----
-
-## Pushing to GitHub
-
-When network is available, run:
-
-```bash
-cd /Users/gouthamsai/opencode_1/AI-Project
-git push origin main
-```
-
-Repository: https://github.com/Goutham011/Personal-CA-LLM-Gateway
-=======
 - [x] Dockerfile + docker-compose for containerized deployment
 - [x] GitHub Actions CI (unit tests + benchmark on push)
 - [x] Learned router (replace rules with classifier trained on eval feedback)
 - [x] Redis cache + PostgreSQL for production scale
 - [x] Prometheus metrics + Grafana dashboard
->>>>>>> e750eab5fa8746e5acb8a3950b22554c1b2b4599
+- [x] FreeLLM API integration with x-api-key authentication
+- [ ] Install aiosqlite for native async SQLite when network available
+- [ ] Run full benchmark with real API keys to get X/Y resume numbers
+- [ ] Kubernetes manifests for production scaling
+- [ ] Load testing with k6/Locust
 
 ---
 
