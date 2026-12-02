@@ -20,7 +20,7 @@ _ENV_KEY_MAP = {
     "together": ("TOGETHER_API_KEY", "together_api_key"),
     "openai": ("OPENAI_API_KEY", "openai_api_key"),
     "gemini": ("GEMINI_API_KEY", "gemini_api_key"),
-    "freellm": ("FREEMAP_API_KEY", "freellm_api_key"),
+    "freellm": ("FREELM_API_KEY", "freellm_api_key"),
 }
 
 _secrets: dict | None = None
