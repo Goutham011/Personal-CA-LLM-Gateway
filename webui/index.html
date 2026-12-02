@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal CA LLM Gateway</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 10px;
+            font-size: 2rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .subtitle {
+            text-align: center;
+            color: rgba(255,255,255,0.9);
+            margin-bottom: 30px;
+            font-size: 1rem;
+        }
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+        .status-card {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+        .status-item { text-align: center; }
+        .status-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        .status-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 4px;
+        }
+        textarea, input, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e1e5e9;
+            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 15px;
+            resize: vertical;
+        }
+        textarea:focus, input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 500;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        button:active { transform: translateY(0); }
+        .btn-group { display: flex; gap: 10px; }
+        .btn-secondary {
+            background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+        }
+        .response-card {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+        }
+        .route-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            margin-right: 8px;
+        }
+        .route-cheap { background: #d1e7dd; color: #0f5132; }
+        .route-strong { background: #cce5ff; color: #004085; }
+        .error { background: #fff3cd; border-color: #ffc107; color: #856404; }
+        .loading { text-align: center; padding: 20px; color: #666; }
+        .history-item {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+        .history-item:last-child { border-bottom: none; }
+        .history-prompt { color: #333; margin-bottom: 8px; }
+        .history-meta { font-size: 0.8rem; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🦊 Personal CA LLM Gateway</h1>
+        <p class="subtitle">Multi-provider auto-routing with cost tracking</p>
+
+        <!-- Status Cards -->
+        <div class="card">
+            <div class="status-card">
+                <div class="status-item">
+                    <div class="status-value" id="status-value">✓</div>
+                    <div class="status-label">Status</div>
+                </div>
+                <div class="status-item">
+                    <div class="status-value" id="providers-value">-</div>
+                    <div class="status-label">Providers</div>
+                </div>
+                <div class="status-item">
+                    <div class="status-value" id="sessions-value">0</div>
+                    <div class="status-label">Active Sessions</div>
+                </div>
+                <div class="status-item">
+                    <div class="status-value" id="total-cost">$0.00</div>
+                    <div class="status-label">Total Cost</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Form -->
+        <div class="card">
+            <h3 style="margin-bottom: 15px; color: #333;">💬 Ask a Tax Question</h3>
+
+            <label style="display: block; margin-bottom: 8px; font-weight: 500; color: #555;">Session ID (optional)</label>
+            <input type="text" id="session-id" placeholder="e.g., user-123 or leave empty" maxlength="64">
+
+            <label style="display: block; margin-top: 15px; margin-bottom: 8px; font-weight: 500; color: #555;">Prompt</label>
+            <textarea id="prompt" rows="4" placeholder="Calculate tax for ₹12L under new regime..." maxlength="10000"></textarea>
+
+            <div class="btn-group">
+                <button onclick="sendQuery()">Send</button>
+                <button class="btn-secondary" onclick="clearChat()">Clear</button>
+            </div>
+        </div>
+
+        <!-- Response -->
+        <div class="card" id="response-card" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="color: #333; margin: 0;">📋 Response</h3>
+                <span class="route-tag route-cheap" id="route-tag">cheap</span>
+            </div>
+
+            <div id="response-content" class="response-card"></div>
+
+            <div id="response-meta" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee; font-size: 0.85rem; color: #666;">
+            </div>
+        </div>
+
+        <!-- History -->
+        <div class="card">
+            <h3 style="margin-bottom: 15px; color: #333;">📚 Recent History</h3>
+            <div id="history-list" style="max-height: 300px; overflow-y: auto;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8000/v1/chat';
+        const HEALTH_URL = 'http://localhost:8000/health';
+        const CIRCUIT_URL = 'http://localhost:8000/v1/circuit-breakers';
+
+        let history = [];
+        let totalCost = 0;
+
+        async function checkHealth() {
+            try {
+                const r = await fetch(HEALTH_URL);
+                const d = await r.json();
+                document.getElementById('status-value').textContent = '✓';
+                document.getElementById('providers-value').textContent = d.providers_cheap + d.providers_strong;
+                document.getElementById('sessions-value').textContent = d.sessions_active;
+            } catch (e) {
+                document.getElementById('status-value').textContent = '✗';
+            }
+        }
+
+        async function sendQuery() {
+            const prompt = document.getElementById('prompt').value.trim();
+            const sessionId = document.getElementById('session-id').value.trim() || null;
+
+            if (!prompt) {
+                alert('Please enter a prompt');
+                return;
+            }
+
+            const responseContent = document.getElementById('response-content');
+            const responseCard = document.getElementById('response-card');
+
+            responseContent.innerHTML = '<div class="loading">⏳ Thinking...</div>';
+            responseCard.style.display = 'block';
+
+            try {
+                // Add system instruction to get plain text output
+                const fullPrompt = `Please respond in clear, plain English text without using LaTeX notation or mathematical formulas. Avoid using $...$ or \\frac{...}{...} formatting. Use simple text formatting like bold for emphasis.
+
+Question: ${prompt}`;
+
+                const r = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: fullPrompt, session_id: sessionId, tools: [] })
+                });
+
+                const data = await r.json();
+
+                if (data.success) {
+                    totalCost += data.cost_usd;
+                    document.getElementById('total-cost').textContent = '$' + totalCost.toFixed(4);
+
+                    const routeClass = data.pool === 'strong' ? 'route-strong' : 'route-cheap';
+                    document.getElementById('route-tag').className = 'route-tag ' + routeClass;
+                    document.getElementById('route-tag').textContent = data.pool;
+
+                    responseContent.innerHTML = `<strong>${data.answer}</strong>`;
+
+                    const meta = `Model: ${data.model_used} | Provider: ${data.provider} | Cost: $${data.cost_usd.toFixed(6)} | Time: ${data.latency_ms.toFixed(0)}ms`;
+                    document.getElementById('response-meta').innerHTML = meta;
+
+                    // Add to history
+                    history.unshift({
+                        prompt,
+                        answer: data.answer,
+                        pool: data.pool,
+                        timestamp: new Date().toISOString()
+                    });
+                    renderHistory();
+                } else {
+                    responseContent.innerHTML = `<div class="response-card error">
+                        <strong>❌ Error:</strong> ${data.error_type || 'Request failed with mock provider'}
+                        <br><br>
+                        <small>This is expected when no API keys are configured. The gateway routes correctly but mock providers fail.</small>
+                    </div>`;
+                }
+            } catch (e) {
+                responseContent.innerHTML = `<div class="error">Network error: ${e.message}</div>`;
+            }
+        }
+
+        function clearChat() {
+            document.getElementById('prompt').value = '';
+            document.getElementById('session-id').value = '';
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            if (history.length === 0) {
+                list.innerHTML = '<p style="color: #999; text-align: center; padding: 20px;">No queries yet</p>';
+                return;
+            }
+
+            list.innerHTML = history.slice(0, 10).map(h => `
+                <div class="history-item">
+                    <div class="history-prompt">${h.prompt}</div>
+                    <div class="history-meta">
+                        <span class="route-tag route-${h.pool}">${h.pool}</span>
+                        ${new Date(h.timestamp).toLocaleTimeString()}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Initialize
+        checkHealth();
+        renderHistory();
+    </script>
+</body>
+</html>
