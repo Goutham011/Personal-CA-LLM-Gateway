@@ -105,7 +105,7 @@ async def list_logs(limit: int = 50, offset: int = 0):
 async def chat(req: ChatRequest):
     """Main chat endpoint with full telemetry."""
     # Clear expired sessions periodically
-    cleared = await clear_sessions(expire_only=True)
+    cleared = clear_sessions(expire_only=True)
     if cleared > 0:
         print(f"Cleared {cleared} expired sessions")
     

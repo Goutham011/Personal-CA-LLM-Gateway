@@ -7,7 +7,7 @@ if TYPE_CHECKING:
 
 # HTTP status codes that indicate retryable errors
 RETRYABLE_CODES = {429, 500, 502, 503, 504}
-NON_RETRYABLE_CODES = {400, 401, 403}
+NON_RETRYABLE_CODES = {400, 401, 403, 404}
 
 
 async def call_with_fallback(
@@ -32,28 +32,37 @@ async def call_with_fallback(
         RuntimeError: If all providers exhausted after all retries
     """
     last_error = None
+    provider_idx = 0
 
-    for attempt in range(max_retries):
-        for provider in providers:
-            # Skip providers with open circuit breaker
-            if not await provider.circuit_breaker.allow_request():
-                continue
+    while provider_idx < len(providers):
+        provider = providers[provider_idx]
 
-            try:
-                response = await provider.generate(messages, model)
-                return response
-            except Exception as exc:
-                last_error = (provider.name, str(exc))
+        # Skip providers with open circuit breaker
+        if not await provider.circuit_breaker.allow_request():
+            provider_idx += 1
+            continue
 
-                # Check if error is retryable
-                should_retry = _is_retryable(exc)
+        # Try this provider up to max_retries times
+        try:
+            for attempt in range(max_retries):
+                try:
+                    response = await provider.generate(messages, model)
+                    return response
+                except Exception as exc:
+                    if attempt < max_retries - 1:
+                        should_retry = _is_retryable(exc)
+                        if should_retry:
+                            wait_time = 2 ** attempt
+                            await asyncio.sleep(wait_time)
+                        else:
+                            raise  # Non-retryable error
+                    else:
+                        raise  # Max retries reached
+        except Exception as exc:
+            last_error = (provider.name, str(exc))
 
-                if should_retry and attempt < max_retries - 1:
-                    # Exponential backoff: 1s, 2s, 4s...
-                    wait_time = 2 ** attempt
-                    await asyncio.sleep(wait_time)
-                # Else: move to next provider or exit loop
-                break  # Exit inner loop to try next provider
+        # Move to next provider
+        provider_idx += 1
 
     raise RuntimeError(f"All {len(providers)} providers failed: {last_error}")
 
