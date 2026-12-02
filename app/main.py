@@ -2,13 +2,18 @@
 import asyncio
 import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
 from app.models import ChatRequest, ChatResponse
 from app.router import route, clear_sessions, get_session_count
 from app.provider_factory import get_cheap_pool, get_strong_pool
 from app.fallback import call_with_fallback
 from app.pricing import get_price
 from app.db import init_db, log_request
+
+# Path to the web UI HTML file
+WEBUI_PATH = Path(__file__).parent.parent / "webui" / "index.html"
 
 # Initialize provider pools at module load
 cheap_pool = get_cheap_pool()
@@ -23,6 +28,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Personal CA LLM Gateway", lifespan=lifespan)
+
+
+@app.get("/", response_class=HTMLResponse)
+async def webui():
+    """Serve the web UI at root endpoint."""
+    if WEBUI_PATH.exists():
+        return WEBUI_PATH.read_text()
+    return HTMLResponse(content="<h1>Web UI not found</h1>", status_code=404)
 
 
 @app.get("/health")
